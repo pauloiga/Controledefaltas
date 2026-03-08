@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>FreqControl</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FreqControl">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root{--bg:#0d0f14;--surface:#13161e;--card:#1a1e2a;--border:#252a38;--accent:#4f8ef7;--accent2:#7c5cfc;--green:#22d3a3;--red:#f75f5f;--yellow:#f7c948;--text:#e8ecf5;--muted:#7a82a0;--subtle:#2e3347;--radius:12px;--radius-lg:18px;--font-d:"Syne",sans-serif;--font-b:"DM Sans",sans-serif}
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--font-b);background:var(--bg);color:var(--text);min-height:100vh}
+    /* LOGIN */
+    #loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+    .login-box{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:40px 36px;width:100%;max-width:400px;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+    .login-logo{text-align:center;margin-bottom:32px}
+    .login-logo-dot{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 12px}
+    .login-logo h1{font-family:var(--font-d);font-size:1.6rem;font-weight:800;letter-spacing:-.03em}
+    .login-logo p{font-size:.85rem;color:var(--muted);margin-top:4px}
+    .login-error{background:rgba(247,95,95,.12);border:1px solid rgba(247,95,95,.3);color:var(--red);border-radius:8px;padding:10px 14px;font-size:.85rem;margin-bottom:14px;display:none}
+    .login-error.show{display:block}
+    /* APP */
+    #appShell{display:none}
+    #appShell.visible{display:block}
+    .shell{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;min-height:100vh;width:100%}
+    .sidebar{grid-row:1/3;background:var(--surface);border-right:1px solid var(--border);padding:24px 14px;display:flex;flex-direction:column;gap:4px}
+    .logo{font-family:var(--font-d);font-weight:800;font-size:1.1rem;letter-spacing:-.02em;padding:0 10px 20px;display:flex;align-items:center;gap:10px}
+    .logo-dot{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0}
+    .nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius);cursor:pointer;font-size:.875rem;font-weight:500;color:var(--muted);transition:all .15s;border:none;background:transparent;width:100%;text-align:left;font-family:var(--font-b)}
+    .nav-btn:hover{background:var(--card);color:var(--text)}
+    .nav-btn.active{background:linear-gradient(135deg,rgba(79,142,247,.15),rgba(124,92,252,.15));color:var(--accent);font-weight:600}
+    .nav-section{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--subtle);padding:14px 12px 4px;margin-top:4px}
+    .sidebar-foot{margin-top:auto;border-radius:var(--radius);background:var(--subtle);border:1px solid var(--border);overflow:hidden}
+    .user-info{padding:12px 13px;display:flex;align-items:center;gap:10px}
+    .user-avatar{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;color:#fff;flex-shrink:0}
+    .user-name{font-size:.82rem;font-weight:600;color:var(--text)}
+    .user-role{font-size:.7rem;color:var(--muted)}
+    .btn-logout{width:100%;padding:9px 13px;background:rgba(247,95,95,.1);border:none;border-top:1px solid var(--border);color:var(--red);font-family:var(--font-b);font-size:.8rem;font-weight:600;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px;transition:background .15s}
+    .btn-logout:hover{background:rgba(247,95,95,.18)}
+    .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:15px 26px;display:flex;align-items:center;justify-content:space-between}
+    .page-title{font-family:var(--font-d);font-size:1.15rem;font-weight:700;letter-spacing:-.02em}
+    .top-date{font-size:.8rem;color:var(--muted);background:var(--card);border:1px solid var(--border);border-radius:20px;padding:5px 14px}
+    .main{padding:24px;overflow-y:auto}
+    .page{display:none;animation:fi .2s ease}
+    .page.active{display:block}
+    @keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+    /* CARDS */
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:18px}
+    .card-title{font-family:var(--font-d);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+    .card-title::after{content:"";flex:1;height:1px;background:var(--border)}
+    .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+    .stats-row.four{grid-template-columns:repeat(4,1fr)}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;position:relative;overflow:hidden}
+    .stat-card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px}
+    .stat-card.blue::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .stat-card.green::before{background:linear-gradient(90deg,var(--green),#4ade80)}
+    .stat-card.red::before{background:linear-gradient(90deg,var(--red),#fb923c)}
+    .stat-card.yellow::before{background:linear-gradient(90deg,var(--yellow),#fb923c)}
+    .stat-label{font-size:.72rem;color:var(--muted);margin-bottom:5px}
+    .stat-val{font-family:var(--font-d);font-size:2rem;font-weight:800;letter-spacing:-.03em}
+    .stat-card.blue .stat-val{color:var(--accent)}
+    .stat-card.green .stat-val{color:var(--green)}
+    .stat-card.red .stat-val{color:var(--red)}
+    .stat-card.yellow .stat-val{color:var(--yellow)}
+    /* FORMS */
+    .form-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    .form-group{display:flex;flex-direction:column;gap:5px;flex:1;min-width:150px}
+    label{font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+    input,select,textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--font-b);font-size:.9rem;padding:9px 11px;transition:border-color .15s;width:100%}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,142,247,.12)}
+    select option{background:var(--card)}
+    textarea{resize:vertical;min-height:100px}
+    .input-wrap{position:relative}
+    .input-wrap input{padding-right:40px}
+    .toggle-pw{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:4px}
+    /* BUTTONS */
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:8px;font-family:var(--font-b);font-size:.875rem;font-weight:600;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+    .btn-primary:hover{opacity:.88;transform:translateY(-1px)}
+    .btn-ghost{background:var(--subtle);color:var(--text);border:1px solid var(--border)}
+    .btn-ghost:hover{background:var(--border)}
+    .btn-success{background:rgba(34,211,163,.15);color:var(--green);border:1px solid rgba(34,211,163,.3)}
+    .btn-success:hover{background:rgba(34,211,163,.22)}
+    .btn-danger{background:rgba(247,95,95,.12);color:var(--red);border:1px solid rgba(247,95,95,.25);padding:6px 11px;font-size:.8rem}
+    .btn-danger:hover{background:rgba(247,95,95,.22)}
+    .btn-warn{background:rgba(247,201,72,.12);color:var(--yellow);border:1px solid rgba(247,201,72,.25);padding:6px 11px;font-size:.8rem}
+    .btn-warn:hover{background:rgba(247,201,72,.22)}
+    .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .btn:disabled{opacity:.4;cursor:not-allowed;transform:none !important}
+    /* TABLE */
+    .att-table{width:100%;border-collapse:collapse}
+    .att-table thead th{text-align:left;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 12px 10px;border-bottom:1px solid var(--border)}
+    .att-row{border-bottom:1px solid rgba(37,42,56,.6);transition:background .1s}
+    .att-row:hover{background:rgba(255,255,255,.02)}
+    .att-row td{padding:11px 12px;font-size:.9rem}
+    .att-row td:last-child{text-align:right}
+    .cb{appearance:none;-webkit-appearance:none;width:22px;height:22px;padding:0 !important;border-radius:6px;border:2px solid var(--border);background:var(--bg);cursor:pointer;position:relative;transition:all .15s;display:inline-block}
+    .cb:checked{background:var(--green);border-color:var(--green)}
+    .cb:checked::after{content:"";position:absolute;top:3px;left:7px;width:5px;height:9px;border:2px solid #0d0f14;border-top:none;border-left:none;transform:rotate(45deg)}
+    /* BADGES */
+    .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600}
+    .b-blue{background:rgba(79,142,247,.15);color:var(--accent)}
+    .b-green{background:rgba(34,211,163,.12);color:var(--green)}
+    .b-red{background:rgba(247,95,95,.12);color:var(--red)}
+    .b-yellow{background:rgba(247,201,72,.12);color:var(--yellow)}
+    .b-purple{background:rgba(124,92,252,.15);color:var(--accent2)}
+    /* LIST */
+    .list-item{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-radius:10px;background:var(--bg);border:1px solid var(--border);margin-bottom:7px;gap:10px}
+    .li-name{font-size:.9rem;font-weight:500}
+    .li-meta{font-size:.73rem;color:var(--muted);margin-top:2px}
+    .li-actions{display:flex;gap:6px;flex-shrink:0}
+    /* IMPORT */
+    .import-drop{border:2px dashed var(--border);border-radius:var(--radius-lg);padding:18px;background:rgba(79,142,247,.03);margin-bottom:12px}
+    .preview-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px;max-height:140px;overflow-y:auto;font-size:.82rem;color:var(--muted);margin-top:10px}
+    .preview-box li{color:var(--text);padding:2px 0;list-style:none}
+    .preview-box li::before{content:"-> ";color:var(--accent)}
+    /* REPORT */
+    .rep-table{width:100%;border-collapse:collapse;font-size:.875rem}
+    .rep-table thead th{text-align:left;padding:9px 13px;background:var(--subtle);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+    .rep-table thead th:first-child{border-radius:8px 0 0 8px}
+    .rep-table thead th:last-child{border-radius:0 8px 8px 0}
+    .rep-table tbody tr{border-bottom:1px solid rgba(37,42,56,.5)}
+    .rep-table tbody tr:hover{background:rgba(255,255,255,.02)}
+    .rep-table td{padding:10px 13px}
+    .prog-bar{height:6px;background:var(--subtle);border-radius:3px;overflow:hidden;min-width:80px}
+    .prog-fill{height:100%;border-radius:3px}
+    /* GEN TABLE */
+    .gen-table{width:100%;border-collapse:collapse;font-size:.875rem}
+    .gen-table thead th{text-align:left;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 12px 10px;border-bottom:1px solid var(--border)}
+    .gen-table tbody tr{border-bottom:1px solid rgba(37,42,56,.5);transition:background .1s}
+    .gen-table tbody tr:hover{background:rgba(255,255,255,.02)}
+    .gen-table td{padding:11px 12px}
+    /* ALERT */
+    .alert-banner{border-radius:var(--radius);padding:11px 15px;font-size:.875rem;margin-bottom:14px;border:1px solid;display:none}
+    .alert-banner.show{display:block}
+    .alert-info{background:rgba(79,142,247,.1);border-color:rgba(79,142,247,.3);color:var(--accent)}
+    .alert-success{background:rgba(34,211,163,.1);border-color:rgba(34,211,163,.3);color:var(--green)}
+    /* GRID */
+    .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .pgrid .full{grid-column:1/-1}
+    /* SCROLLBAR */
+    ::-webkit-scrollbar{width:4px;height:4px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:var(--subtle);border-radius:3px}
+    /* RESPONSIVE */
+    @media(max-width:680px){
+      .shell{grid-template-columns:1fr}
+      .sidebar{grid-row:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:4px;border-right:none;border-bottom:1px solid var(--border)}
+      .logo,.nav-section,.sidebar-foot{display:none}
+      .nav-btn{flex-direction:column;gap:2px;font-size:.65rem;padding:7px 8px;min-width:58px}
+      .stats-row,.stats-row.four{grid-template-columns:1fr 1fr}
+      .main{padding:14px}
+      .pgrid{grid-template-columns:1fr}
+      .pgrid .full{grid-column:1}
+      .topbar{padding:12px 16px}
+      .login-box{padding:28px 20px}
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-dot">📋</div>
+      <h1>FreqControl</h1>
+      <p>Controle de Frequência Escolar</p>
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <div class="form-group" style="margin-bottom:14px">
+      <label for="loginUser">Usuário</label>
+      <input type="text" id="loginUser" placeholder="Digite seu usuário" autocomplete="username">
+    </div>
+    <div class="form-group" style="margin-bottom:20px">
+      <label for="loginPass">Senha</label>
+      <div class="input-wrap">
+        <input type="password" id="loginPass" placeholder="Digite sua senha" autocomplete="current-password">
+        <button class="toggle-pw" type="button" id="toggleLoginPw" tabindex="-1">👁</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btnLogin" style="width:100%;justify-content:center;padding:12px">Entrar</button>
+    <p style="text-align:center;font-size:.75rem;color:var(--muted);margin-top:16px">
+      Primeiro acesso: <strong style="color:var(--accent)">admin</strong> / <strong style="color:var(--accent)">admin123</strong>
+    </p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appShell">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-dot">📋</div>FreqControl</div>
+    <div class="nav-section">Principal</div>
+    <button class="nav-btn active" data-tab="frequencia">📆 Frequência</button>
+    <button class="nav-btn" data-tab="painel">⚙️ Painel</button>
+    <button class="nav-btn" data-tab="relatorio">📊 Relatórios</button>
+    <div class="nav-section" id="navSecAdmin" style="display:none">Admin</div>
+    <button class="nav-btn" data-tab="usuarios" id="navUsuarios" style="display:none">👥 Usuários</button>
+    <button class="nav-btn" data-tab="visaogeral" id="navVisaoGeral" style="display:none">🔭 Visão Geral</button>
+    <div class="sidebar-foot">
+      <div class="user-info">
+        <div class="user-avatar" id="userAvatar">?</div>
+        <div>
+          <div class="user-name" id="userNameDisplay">—</div>
+          <div class="user-role" id="userRoleDisplay">—</div>
+        </div>
+      </div>
+      <button class="btn-logout" id="btnLogout">🚪 Sair da conta</button>
+    </div>
+  </aside>
+
+  <div style="display:flex;flex-direction:column;overflow:hidden;min-width:0">
+    <header class="topbar">
+      <span class="page-title" id="topTitle">Registro de Frequência</span>
+      <span class="top-date" id="topDate"></span>
+    </header>
+    <main class="main">
+
+      <!-- FREQUÊNCIA -->
+      <div id="frequencia" class="page active">
+        <div class="stats-row">
+          <div class="stat-card blue"><div class="stat-label">Total alunos</div><div class="stat-val" id="sTotal">0</div></div>
+          <div class="stat-card green"><div class="stat-label">Presentes</div><div class="stat-val" id="sPres">0</div></div>
+          <div class="stat-card red"><div class="stat-label">Ausentes</div><div class="stat-val" id="sAus">0</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📌 Configurar aula</div>
+          <div class="form-row">
+            <div class="form-group"><label>Série</label><select id="selSerie"></select></div>
+            <div class="form-group"><label>Data</label><input type="date" id="selData"></div>
+          </div>
+          <div class="alert-banner" id="alertFreq"></div>
+          <div class="btn-row">
+            <button class="btn btn-success" id="btnMarcarTodos">✔ Marcar todos</button>
+            <button class="btn btn-ghost" id="btnDesmarcarTodos">✖ Desmarcar</button>
+            <button class="btn btn-primary" id="btnSalvar" style="margin-left:auto">💾 Salvar</button>
+          </div>
+          <table class="att-table">
+            <thead><tr><th>Nº</th><th>Aluno</th><th style="text-align:right">Presente?</th></tr></thead>
+            <tbody id="tbodyAlunos"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAINEL -->
+      <div id="painel" class="page">
+        <div class="pgrid">
+          <div class="card full">
+            <div class="card-title">🏫 Nova Série</div>
+            <div class="form-row" style="margin-bottom:0">
+              <div class="form-group"><label>Nome</label><input type="text" id="inputSerie" placeholder="Ex: 3º Ano A"></div>
+              <div style="align-self:flex-end"><button class="btn btn-primary" id="btnAddSerie">+ Adicionar</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">📚 Séries</div>
+            <div id="listaSeries"><p style="color:var(--muted);font-size:.875rem">Nenhuma série ainda.</p></div>
+          </div>
+          <div class="card">
+            <div class="card-title">👤 Adicionar aluno</div>
+            <div class="form-group" style="margin-bottom:10px"><label>Série</label><select id="selSerieAluno"></select></div>
+            <div class="form-group" style="margin-bottom:10px"><label>Nome</label><input type="text" id="inputAluno" placeholder="Nome completo"></div>
+            <button class="btn btn-primary" id="btnAddAluno">+ Adicionar</button>
+          </div>
+          <div class="card full">
+            <div class="card-title">📦 Importação em massa</div>
+            <div class="form-row">
+              <div class="form-group"><label>Série destino</label><select id="selSerieImport"></select></div>
+              <div style="align-self:flex-end;display:flex;gap:8px">
+                <button class="btn btn-success" id="btnProcessarLista">📋 Processar</button>
+                <button class="btn btn-ghost" id="btnCarregarArq">📁 Arquivo</button>
+                <input type="file" id="fileInput" accept=".txt,.csv" style="display:none">
+              </div>
+            </div>
+            <div class="import-drop">
+              <label style="margin-bottom:8px;display:block">Cole a lista (um por linha)</label>
+              <textarea id="txtImport" placeholder="João Silva&#10;Maria Santos"></textarea>
+            </div>
+            <div class="preview-box" id="previaImport"><span style="color:var(--muted)">Prévia aparecerá aqui…</span></div>
+            <div class="btn-row" style="margin-top:12px">
+              <button class="btn btn-primary" id="btnAdicionarImport" disabled>✅ Adicionar</button>
+              <button class="btn btn-ghost" id="btnLimparImport">🗑️ Limpar</button>
+              <span id="fileInfo" style="font-size:.78rem;color:var(--muted);align-self:center;margin-left:8px"></span>
+            </div>
+          </div>
+          <div class="card full">
+            <div class="card-title">👥 Alunos da série</div>
+            <div class="form-group" style="margin-bottom:14px;max-width:280px"><label>Ver série</label><select id="selVerAlunos"></select></div>
+            <div id="listaAlunos"><p style="color:var(--muted);font-size:.875rem">Selecione uma série.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RELATÓRIO -->
+      <div id="relatorio" class="page">
+        <div class="card">
+          <div class="card-title">🔍 Parâmetros</div>
+          <div class="form-row">
+            <div class="form-group"><label>Série</label><select id="selRelSerie"></select></div>
+            <div class="form-group"><label>Data inicial</label><input type="date" id="relIni"></div>
+            <div class="form-group"><label>Data final</label><input type="date" id="relFim"></div>
+          </div>
+          <div class="btn-row" style="margin-bottom:0">
+            <button class="btn btn-primary" id="btnGerar">📄 Gerar</button>
+            <button class="btn btn-ghost" id="btnPDF">📥 PDF</button>
+          </div>
+        </div>
+        <div id="relResultado"></div>
+      </div>
+
+      <!-- USUÁRIOS (ADMIN) -->
+      <div id="usuarios" class="page">
+        <div class="card">
+          <div class="card-title">➕ Novo usuário</div>
+          <div class="form-row">
+            <div class="form-group"><label>Nome completo</label><input type="text" id="newUserName" placeholder="Prof. João Silva"></div>
+            <div class="form-group"><label>Login</label><input type="text" id="newUserLogin" placeholder="joao.silva"></div>
+            <div class="form-group"><label>Senha</label>
+              <div class="input-wrap">
+                <input type="password" id="newUserPass" placeholder="Mín. 4 caracteres">
+                <button class="toggle-pw" type="button" data-target="newUserPass" tabindex="-1">👁</button>
+              </div>
+            </div>
+            <div class="form-group"><label>Perfil</label>
+              <select id="newUserRole">
+                <option value="professor">Professor</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+          </div>
+          <div class="alert-banner" id="alertUsers"></div>
+          <button class="btn btn-primary" id="btnAddUser">+ Criar usuário</button>
+        </div>
+        <div class="card">
+          <div class="card-title">👥 Usuários cadastrados</div>
+          <table class="gen-table">
+            <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Dados</th><th>Ações</th></tr></thead>
+            <tbody id="tbodyUsers"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VISÃO GERAL (ADMIN) -->
+      <div id="visaogeral" class="page">
+        <div class="stats-row four">
+          <div class="stat-card blue"><div class="stat-label">Professores</div><div class="stat-val" id="vgProfs">0</div></div>
+          <div class="stat-card green"><div class="stat-label">Total séries</div><div class="stat-val" id="vgSeries">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Total alunos</div><div class="stat-val" id="vgAlunos">0</div></div>
+          <div class="stat-card red"><div class="stat-label">Registros freq.</div><div class="stat-val" id="vgRegs">0</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📋 Por professor</div>
+          <table class="gen-table">
+            <thead><tr><th>Professor</th><th>Séries</th><th>Alunos</th><th>Registros</th><th>Último registro</th></tr></thead>
+            <tbody id="tbodyVG"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">📚 Todas as séries</div>
+          <table class="gen-table">
+            <thead><tr><th>Série</th><th>Professor</th><th>Alunos</th><th>Registros</th></tr></thead>
+            <tbody id="tbodyVGSeries"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+</div>
+
+<!-- Install banner -->
+<div id="installBanner" style="display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:999;background:var(--card);border:1px solid var(--accent);border-radius:var(--radius-lg);padding:14px 18px;align-items:center;gap:12px;box-shadow:0 8px 32px rgba(0,0,0,.4);max-width:360px;width:90%">
+  <span style="font-size:1.4rem">📲</span>
+  <div style="flex:1;font-size:.85rem"><strong style="color:var(--accent);display:block">Instalar FreqControl</strong>Adicionar à tela inicial</div>
+  <button id="btnInstall" class="btn btn-primary" style="padding:8px 14px;font-size:.8rem">Instalar</button>
+  <button id="btnDismiss" class="btn btn-ghost" style="padding:8px 10px;font-size:.8rem">✕</button>
+</div>
+
+<script>
+(function() {
+  // ── STORAGE ──
+  function lsGet(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch(e) {} }
+
+  // ── AUTH ──
+  function hashPass(p) {
+    var h = 0;
+    for (var i = 0; i < p.length; i++) h = (Math.imul(31, h) + p.charCodeAt(i)) | 0;
+    return "h" + Math.abs(h).toString(16);
+  }
+
+  function loadUsers() {
+    var u = lsGet("fc_users");
+    if (!u || !u.length) {
+      u = [{ id: "admin", name: "Administrador", login: "admin", passHash: hashPass("admin123"), role: "admin" }];
+      lsSet("fc_users", u);
+    }
+    return u;
+  }
+  function saveUsers(u) { lsSet("fc_users", u); }
+
+  var currentUser = null;
+
+  function tryLogin(login, pass) {
+    var users = loadUsers(), hash = hashPass(pass);
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].login === login && users[i].passHash === hash) return users[i];
+    }
+    return null;
+  }
+
+  // ── DATA (per user) ──
+  var series = [], frequencias = [], nextId = 200;
+
+  function dKey(s) { return "fc_" + s + "_" + currentUser.id; }
+  function loadData() {
+    series = lsGet(dKey("series")) || [];
+    frequencias = lsGet(dKey("freq")) || [];
+    if (!series.length) {
+      series = [
+        { id: 1, nome: "1 Ano A", alunos: ["Joao Silva", "Maria Santos", "Pedro Oliveira"] },
+        { id: 2, nome: "2 Ano B", alunos: ["Ana Costa", "Lucas Souza"] }
+      ];
+      saveAll();
+    }
+  }
+  function saveAll() { lsSet(dKey("series"), series); lsSet(dKey("freq"), frequencias); }
+  function loadUserData(uid) {
+    return { series: lsGet("fc_series_" + uid) || [], freq: lsGet("fc_freq_" + uid) || [] };
+  }
+
+  // ── UTILS ──
+  function fmtInput(d) {
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function fmtBR(s) { return s.split("-").reverse().join("/"); }
+
+  function popularSelect(id) {
+    var el = document.getElementById(id); if (!el) return;
+    el.innerHTML = "<option value=''>-- selecione --</option>";
+    for (var i = 0; i < series.length; i++) {
+      var o = document.createElement("option");
+      o.value = series[i].id; o.textContent = series[i].nome;
+      el.appendChild(o);
+    }
+  }
+  function allSelects() {
+    popularSelect("selSerie"); popularSelect("selSerieAluno");
+    popularSelect("selSerieImport"); popularSelect("selVerAlunos"); popularSelect("selRelSerie");
+  }
+
+  function showAlert(id, msg, type) {
+    var el = document.getElementById(id);
+    el.className = "alert-banner alert-" + (type || "info") + " show";
+    el.textContent = msg;
+    setTimeout(function() { el.classList.remove("show"); }, 3500);
+  }
+
+  function updateStats() {
+    var all = document.querySelectorAll("#tbodyAlunos .cb");
+    var chk = document.querySelectorAll("#tbodyAlunos .cb:checked");
+    document.getElementById("sTotal").textContent = all.length;
+    document.getElementById("sPres").textContent = chk.length;
+    document.getElementById("sAus").textContent = all.length - chk.length;
+  }
+
+  // Date
+  var hoje = new Date();
+  var ds = ["Dom","Seg","Ter","Qua","Qui","Sex","Sab"];
+  var ms = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  document.getElementById("topDate").textContent = ds[hoje.getDay()] + ", " + hoje.getDate() + " " + ms[hoje.getMonth()] + " " + hoje.getFullYear();
+
+  // ── LOGIN ──
+  document.getElementById("toggleLoginPw").addEventListener("click", function() {
+    var i = document.getElementById("loginPass"); i.type = i.type === "password" ? "text" : "password";
+  });
+  document.addEventListener("click", function(e) {
+    if (e.target.classList.contains("toggle-pw") && e.target.dataset.target) {
+      var i = document.getElementById(e.target.dataset.target);
+      if (i) i.type = i.type === "password" ? "text" : "password";
+    }
+  });
+
+  function doLogin() {
+    var login = document.getElementById("loginUser").value.trim();
+    var pass = document.getElementById("loginPass").value;
+    var err = document.getElementById("loginError");
+    if (!login || !pass) { err.textContent = "Preencha usuário e senha."; err.classList.add("show"); return; }
+    var user = tryLogin(login, pass);
+    if (!user) { err.textContent = "Usuário ou senha incorretos."; err.classList.add("show"); return; }
+    err.classList.remove("show");
+    currentUser = user;
+    lsSet("fc_session", user.id);
+    enterApp();
+  }
+
+  document.getElementById("btnLogin").addEventListener("click", doLogin);
+  document.getElementById("loginPass").addEventListener("keydown", function(e) { if (e.key === "Enter") doLogin(); });
+  document.getElementById("loginUser").addEventListener("keydown", function(e) { if (e.key === "Enter") document.getElementById("loginPass").focus(); });
+
+  function enterApp() {
+    loadData();
+    var isAdmin = currentUser.role === "admin";
+    document.getElementById("navSecAdmin").style.display = isAdmin ? "" : "none";
+    document.getElementById("navUsuarios").style.display = isAdmin ? "" : "none";
+    document.getElementById("navVisaoGeral").style.display = isAdmin ? "" : "none";
+    document.getElementById("userAvatar").textContent = currentUser.name.charAt(0).toUpperCase();
+    document.getElementById("userNameDisplay").textContent = currentUser.name;
+    document.getElementById("userRoleDisplay").textContent = isAdmin ? "Administrador" : "Professor";
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("appShell").style.display = "block";
+    allSelects(); initFreq();
+  }
+
+  document.getElementById("btnLogout").addEventListener("click", function() {
+    currentUser = null; lsSet("fc_session", null);
+    series = []; frequencias = [];
+    document.getElementById("appShell").style.display = "none";
+    document.getElementById("loginScreen").style.display = "flex";
+    document.getElementById("loginUser").value = "";
+    document.getElementById("loginPass").value = "";
+    document.querySelectorAll(".page").forEach(function(p) { p.classList.remove("active"); });
+    document.getElementById("frequencia").classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.remove("active"); });
+    document.querySelector(".nav-btn[data-tab='frequencia']").classList.add("active");
+    document.getElementById("topTitle").textContent = "Registro de Frequencia";
+    document.getElementById("relResultado").innerHTML = "";
+  });
+
+  // Auto session
+  (function() {
+    var sid = lsGet("fc_session");
+    if (sid) {
+      var users = loadUsers();
+      for (var i = 0; i < users.length; i++) { if (users[i].id === sid) { currentUser = users[i]; break; } }
+      if (currentUser) { enterApp(); return; }
+    }
+  })();
+
+  // ── NAV ──
+  var titulos = { frequencia:"Registro de Frequencia", painel:"Painel de Controle", relatorio:"Relatorios", usuarios:"Gerenciar Usuarios", visaogeral:"Visao Geral" };
+  document.querySelectorAll(".nav-btn[data-tab]").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      var tab = this.dataset.tab;
+      if ((tab === "usuarios" || tab === "visaogeral") && (!currentUser || currentUser.role !== "admin")) return;
+      document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.remove("active"); });
+      this.classList.add("active");
+      document.querySelectorAll(".page").forEach(function(p) { p.classList.remove("active"); });
+      document.getElementById(tab).classList.add("active");
+      document.getElementById("topTitle").textContent = titulos[tab];
+      if (tab === "painel") { allSelects(); renderSeries(); }
+      else if (tab === "frequencia") { allSelects(); initFreq(); }
+      else if (tab === "relatorio") {
+        popularSelect("selRelSerie");
+        var h = new Date(), st = new Date(h); st.setDate(h.getDate()-7);
+        document.getElementById("relIni").value = fmtInput(st);
+        document.getElementById("relFim").value = fmtInput(h);
+      }
+      else if (tab === "usuarios") renderUsers();
+      else if (tab === "visaogeral") renderVisaoGeral();
+    });
+  });
+
+  // ── FREQUÊNCIA ──
+  function initFreq() {
+    document.getElementById("selData").value = fmtInput(new Date());
+    if (series.length) { document.getElementById("selSerie").value = series[0].id; loadAlunosFreq(); loadExistente(); }
+    else { document.getElementById("tbodyAlunos").innerHTML = "<tr><td colspan='3' style='color:var(--muted);padding:16px'>Cadastre séries no Painel.</td></tr>"; updateStats(); }
+  }
+
+  function loadAlunosFreq() {
+    var sid = document.getElementById("selSerie").value;
+    var tbody = document.getElementById("tbodyAlunos");
+    var s = null; for (var i=0;i<series.length;i++) { if(series[i].id==sid){s=series[i];break;} }
+    tbody.innerHTML = "";
+    if (!s||!s.alunos.length) { tbody.innerHTML="<tr><td colspan='3' style='color:var(--muted);padding:16px'>Nenhum aluno.</td></tr>"; updateStats(); return; }
+    for (var j=0;j<s.alunos.length;j++) {
+      var a=s.alunos[j], tr=document.createElement("tr");
+      tr.className="att-row";
+      tr.innerHTML="<td style='color:var(--muted);width:40px'>"+(j<9?"0"+(j+1):j+1)+"</td><td>"+a+"</td><td style='text-align:right'><input type='checkbox' class='cb' data-aluno='"+a+"'></td>";
+      tbody.appendChild(tr);
+    }
+    tbody.querySelectorAll(".cb").forEach(function(cb){cb.addEventListener("change",updateStats);});
+    updateStats();
+  }
+
+  function loadExistente() {
+    var sid=document.getElementById("selSerie").value, data=document.getElementById("selData").value, reg=null;
+    for (var i=0;i<frequencias.length;i++) { if(frequencias[i].serieId==sid&&frequencias[i].data===data){reg=frequencias[i];break;} }
+    if (reg) {
+      document.querySelectorAll("#tbodyAlunos .cb").forEach(function(cb){cb.checked=reg.presentes.indexOf(cb.dataset.aluno)!==-1;});
+      var tot=document.querySelectorAll("#tbodyAlunos .cb").length;
+      showAlert("alertFreq","Frequencia ja registrada: "+reg.presentes.length+" pres., "+(tot-reg.presentes.length)+" aus.","info");
+    }
+    updateStats();
+  }
+
+  document.getElementById("selSerie").addEventListener("change",function(){loadAlunosFreq();loadExistente();});
+  document.getElementById("selData").addEventListener("change",loadExistente);
+  document.getElementById("btnMarcarTodos").addEventListener("click",function(){document.querySelectorAll("#tbodyAlunos .cb").forEach(function(c){c.checked=true;});updateStats();});
+  document.getElementById("btnDesmarcarTodos").addEventListener("click",function(){document.querySelectorAll("#tbodyAlunos .cb").forEach(function(c){c.checked=false;});updateStats();});
+  document.getElementById("btnSalvar").addEventListener("click",function(){
+    var sid=document.getElementById("selSerie").value, data=document.getElementById("selData").value;
+    if(!sid||!data){showAlert("alertFreq","Selecione serie e data.","info");return;}
+    var p=[]; document.querySelectorAll("#tbodyAlunos .cb:checked").forEach(function(c){p.push(c.dataset.aluno);});
+    var nf=[]; for(var i=0;i<frequencias.length;i++){if(!(frequencias[i].serieId==sid&&frequencias[i].data===data))nf.push(frequencias[i]);}
+    nf.push({serieId:Number(sid),data:data,presentes:p}); frequencias=nf; saveAll();
+    var tot=document.querySelectorAll("#tbodyAlunos .cb").length;
+    showAlert("alertFreq","Salvo! "+p.length+" presentes, "+(tot-p.length)+" ausentes.","success");
+  });
+
+  // ── PAINEL ──
+  function renderSeries() {
+    var div=document.getElementById("listaSeries"); div.innerHTML="";
+    if(!series.length){div.innerHTML="<p style='color:var(--muted);font-size:.875rem'>Nenhuma série.</p>";return;}
+    for(var i=0;i<series.length;i++){
+      var s=series[i], d=document.createElement("div"); d.className="list-item";
+      d.innerHTML="<div><div class='li-name'>"+s.nome+"</div><div class='li-meta'>"+s.alunos.length+" aluno(s)</div></div><div class='li-actions'><button class='btn btn-danger excl-s' data-id='"+s.id+"'>Excluir</button></div>";
+      div.appendChild(d);
+    }
+    div.querySelectorAll(".excl-s").forEach(function(b){
+      b.addEventListener("click",function(){
+        if(!confirm("Excluir série?"))return;
+        var id=this.dataset.id, ns=[], nf=[];
+        for(var i=0;i<series.length;i++){if(series[i].id!=id)ns.push(series[i]);}
+        for(var j=0;j<frequencias.length;j++){if(frequencias[j].serieId!=id)nf.push(frequencias[j]);}
+        series=ns;frequencias=nf;saveAll();renderSeries();allSelects();
+        document.getElementById("listaAlunos").innerHTML="<p style='color:var(--muted);font-size:.875rem'>Selecione uma série.</p>";
+      });
+    });
+  }
+
+  document.getElementById("btnAddSerie").addEventListener("click",function(){
+    var n=document.getElementById("inputSerie").value.trim(); if(!n)return;
+    series.push({id:++nextId,nome:n,alunos:[]}); saveAll();
+    document.getElementById("inputSerie").value=""; renderSeries(); allSelects();
+  });
+
+  function renderAlunos(sid){
+    var div=document.getElementById("listaAlunos"), s=null;
+    for(var i=0;i<series.length;i++){if(series[i].id==sid){s=series[i];break;}}
+    div.innerHTML="";
+    if(!s||!s.alunos.length){div.innerHTML="<p style='color:var(--muted);font-size:.875rem'>Nenhum aluno.</p>";return;}
+    for(var j=0;j<s.alunos.length;j++){
+      var a=s.alunos[j], d=document.createElement("div"); d.className="list-item";
+      d.innerHTML="<div class='li-name'>"+a+"</div><div class='li-actions'><button class='btn btn-danger excl-a' data-sid='"+s.id+"' data-al='"+a+"'>Excluir</button></div>";
+      div.appendChild(d);
+    }
+    div.querySelectorAll(".excl-a").forEach(function(b){
+      b.addEventListener("click",function(){
+        if(!confirm("Excluir aluno?"))return;
+        var sid2=this.dataset.sid, al=this.dataset.al;
+        for(var i=0;i<series.length;i++){
+          if(series[i].id==sid2){var na=[];for(var j=0;j<series[i].alunos.length;j++){if(series[i].alunos[j]!==al)na.push(series[i].alunos[j]);}series[i].alunos=na;break;}
+        }
+        saveAll();renderAlunos(sid2);renderSeries();
+      });
+    });
+  }
+
+  document.getElementById("selVerAlunos").addEventListener("change",function(){renderAlunos(this.value);});
+  document.getElementById("btnAddAluno").addEventListener("click",function(){
+    var sid=document.getElementById("selSerieAluno").value, n=document.getElementById("inputAluno").value.trim();
+    if(!sid||!n)return;
+    for(var i=0;i<series.length;i++){if(series[i].id==sid){if(series[i].alunos.indexOf(n)!==-1){alert("Já cadastrado.");return;}series[i].alunos.push(n);break;}}
+    document.getElementById("inputAluno").value=""; saveAll();
+    if(document.getElementById("selVerAlunos").value==sid)renderAlunos(sid); renderSeries();
+  });
+
+  // Importação
+  var importList=[];
+  function atualizarPrevia(nomes){
+    importList=[]; for(var i=0;i<nomes.length;i++){if(nomes[i].trim())importList.push(nomes[i].trim());}
+    var box=document.getElementById("previaImport"), btn=document.getElementById("btnAdicionarImport");
+    if(!importList.length){box.innerHTML="<span style='color:var(--muted)'>Nenhum nome.</span>";btn.disabled=true;return;}
+    var html="<strong style='color:var(--text)'>"+importList.length+" nomes:</strong><ul style='margin-top:6px'>";
+    for(var j=0;j<Math.min(importList.length,12);j++)html+="<li>"+importList[j]+"</li>";
+    if(importList.length>12)html+="<li style='color:var(--muted)'>... +"+( importList.length-12)+"</li>";
+    box.innerHTML=html+"</ul>"; btn.disabled=false;
+  }
+  document.getElementById("btnProcessarLista").addEventListener("click",function(){
+    var l=document.getElementById("txtImport").value.split("\n"), r=[];
+    for(var i=0;i<l.length;i++){if(l[i].trim())r.push(l[i].trim());}
+    atualizarPrevia(r); document.getElementById("fileInfo").textContent=r.length+" nomes.";
+  });
+  document.getElementById("btnCarregarArq").addEventListener("click",function(){document.getElementById("fileInput").click();});
+  document.getElementById("fileInput").addEventListener("change",function(e){
+    var f=e.target.files[0]; if(!f)return;
+    var r=new FileReader();
+    r.onload=function(ev){var l=ev.target.result.split("\n"),ar=[];for(var i=0;i<l.length;i++){if(l[i].trim())ar.push(l[i].trim());}document.getElementById("txtImport").value=ar.join("\n");atualizarPrevia(ar);document.getElementById("fileInfo").textContent='"'+f.name+'" - '+ar.length+" nomes.";};
+    r.readAsText(f,"UTF-8"); e.target.value="";
+  });
+  document.getElementById("btnLimparImport").addEventListener("click",function(){
+    document.getElementById("txtImport").value=""; importList=[];
+    document.getElementById("previaImport").innerHTML="<span style='color:var(--muted)'>Prévia aparecerá aqui…</span>";
+    document.getElementById("btnAdicionarImport").disabled=true; document.getElementById("fileInfo").textContent="";
+  });
+  document.getElementById("btnAdicionarImport").addEventListener("click",function(){
+    var sid=document.getElementById("selSerieImport").value; if(!sid){alert("Selecione série.");return;}
+    var idx=-1; for(var i=0;i<series.length;i++){if(series[i].id==sid){idx=i;break;}}
+    if(idx===-1)return;
+    var nov=[]; for(var j=0;j<importList.length;j++){if(series[idx].alunos.indexOf(importList[j])===-1)nov.push(importList[j]);}
+    if(!nov.length){alert("Todos já existem.");return;}
+    for(var k=0;k<nov.length;k++)series[idx].alunos.push(nov[k]);
+    saveAll(); alert(nov.length+" importado(s)!"); document.getElementById("btnLimparImport").click();
+    if(document.getElementById("selVerAlunos").value==sid)renderAlunos(sid); renderSeries();
+  });
+
+  // ── RELATÓRIO ──
+  var ultimoRel=null;
+  document.getElementById("btnGerar").addEventListener("click",function(){
+    var sid=document.getElementById("selRelSerie").value, ini=document.getElementById("relIni").value, fim=document.getElementById("relFim").value;
+    if(!sid||!ini||!fim){alert("Preencha todos os campos.");return;} if(ini>fim){alert("Data inicial maior que final.");return;}
+    var serie=null; for(var i=0;i<series.length;i++){if(series[i].id==sid){serie=series[i];break;}} if(!serie)return;
+    var ff=[]; for(var j=0;j<frequencias.length;j++){var f=frequencias[j];if(f.serieId==sid&&f.data>=ini&&f.data<=fim)ff.push(f);}
+    ff.sort(function(a,b){return a.data.localeCompare(b.data);}); var dias=ff.length, mapa={};
+    for(var k=0;k<serie.alunos.length;k++)mapa[serie.alunos[k]]=0;
+    for(var l=0;l<ff.length;l++){for(var m=0;m<ff[l].presentes.length;m++){var al=ff[l].presentes[m];if(al in mapa)mapa[al]++;}}
+    ultimoRel={serie:serie,ini:ini,fim:fim,dias:dias,mapa:mapa};
+    var res=document.getElementById("relResultado");
+    if(!serie.alunos.length){res.innerHTML="<div class='card' style='color:var(--muted)'>Nenhum aluno.</div>";return;}
+    var html="<div class='card'><div class='card-title'>Resultado</div><div style='display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap'><span class='badge b-blue'>"+serie.nome+"</span><span class='badge b-blue'>"+fmtBR(ini)+" - "+fmtBR(fim)+"</span><span class='badge b-green'>"+dias+" dia(s)</span></div><div style='overflow-x:auto'><table class='rep-table'><thead><tr><th>#</th><th>Aluno</th><th>Pres.</th><th>Faltas</th><th>%</th><th>Progresso</th></tr></thead><tbody>";
+    for(var n=0;n<serie.alunos.length;n++){
+      var a=serie.alunos[n], pres=mapa[a]||0, falt=dias-pres, pct=dias?Math.round((pres/dias)*100):0;
+      var col=pct>=75?"var(--green)":pct>=50?"var(--yellow)":"var(--red)";
+      var bc=pct>=75?"b-green":pct>=50?"b-yellow":"b-red";
+      html+="<tr><td style='color:var(--muted)'>"+(n<9?"0"+(n+1):n+1)+"</td><td>"+a+"</td><td>"+pres+"</td><td>"+falt+"</td><td><span class='badge "+bc+"'>"+pct+"%</span></td><td><div class='prog-bar'><div class='prog-fill' style='width:"+pct+"%;background:"+col+"'></div></div></td></tr>";
+    }
+    html+="</tbody></table></div></div>"; res.innerHTML=html;
+  });
+  document.getElementById("btnPDF").addEventListener("click",function(){
+    if(!ultimoRel){alert("Gere o relatorio primeiro.");return;}
+    var s=ultimoRel.serie, ini=ultimoRel.ini, fim=ultimoRel.fim, dias=ultimoRel.dias, mapa=ultimoRel.mapa;
+    var doc=new window.jspdf.jsPDF(), y=20;
+    doc.setFontSize(16);doc.text("Relatorio de Frequencia",20,y);y+=10;
+    doc.setFontSize(11);doc.text("Serie: "+s.nome,20,y);y+=7;
+    doc.text("Professor: "+currentUser.name,20,y);y+=7;
+    doc.text("Periodo: "+fmtBR(ini)+" a "+fmtBR(fim),20,y);y+=7;
+    doc.text("Dias: "+dias,20,y);y+=10;
+    doc.setFontSize(9);
+    doc.text("Aluno",20,y);doc.text("Pres.",110,y);doc.text("Faltas",135,y);doc.text("Freq%",158,y);
+    y+=4;doc.line(20,y,190,y);y+=6;
+    for(var i=0;i<s.alunos.length;i++){
+      var a=s.alunos[i], pres=mapa[a]||0, falt=dias-pres, pct=dias?Math.round((pres/dias)*100):0;
+      doc.text(a.substring(0,30),20,y);doc.text(String(pres),113,y);doc.text(String(falt),138,y);doc.text(pct+"%",161,y);
+      y+=7;if(y>280){doc.addPage();y=20;}
+    }
+    doc.save("freq_"+s.nome+"_"+ini+"_"+fim+".pdf");
+  });
+
+  // ── USUÁRIOS (ADMIN) ──
+  document.getElementById("btnAddUser").addEventListener("click",function(){
+    var name=document.getElementById("newUserName").value.trim();
+    var login=document.getElementById("newUserLogin").value.trim();
+    var pass=document.getElementById("newUserPass").value;
+    var role=document.getElementById("newUserRole").value;
+    if(!name||!login||!pass){showAlert("alertUsers","Preencha todos os campos.","info");return;}
+    if(pass.length<4){showAlert("alertUsers","Senha minima: 4 caracteres.","info");return;}
+    var users=loadUsers();
+    for(var i=0;i<users.length;i++){if(users[i].login===login){showAlert("alertUsers","Login ja existe.","info");return;}}
+    users.push({id:"u"+Date.now(),name:name,login:login,passHash:hashPass(pass),role:role});
+    saveUsers(users);
+    document.getElementById("newUserName").value="";
+    document.getElementById("newUserLogin").value="";
+    document.getElementById("newUserPass").value="";
+    showAlert("alertUsers","Usuario criado com sucesso!","success"); renderUsers();
+  });
+
+  function renderUsers(){
+    var users=loadUsers(), tbody=document.getElementById("tbodyUsers");
+    tbody.innerHTML="";
+    for(var i=0;i<users.length;i++){
+      var u=users[i], ud=loadUserData(u.id), sc=ud.series.length, ac=0;
+      for(var j=0;j<ud.series.length;j++)ac+=ud.series[j].alunos.length;
+      var rl=u.role==="admin"?"<span class='badge b-purple'>Admin</span>":"<span class='badge b-blue'>Professor</span>";
+      var isSelf=u.id===currentUser.id;
+      var acts=isSelf?"<span style='color:var(--muted);font-size:.8rem'>(você)</span>":
+        "<div class='li-actions'><button class='btn btn-warn epw' data-id='"+u.id+"' data-n='"+u.name+"'>🔑 Senha</button><button class='btn btn-danger du' data-id='"+u.id+"'>Excluir</button></div>";
+      var tr=document.createElement("tr");
+      tr.innerHTML="<td><strong>"+u.name+"</strong></td><td style='color:var(--muted)'>"+u.login+"</td><td>"+rl+"</td><td>"+sc+" série(s) / "+ac+" aluno(s)</td><td>"+acts+"</td>";
+      tbody.appendChild(tr);
+    }
+    tbody.querySelectorAll(".epw").forEach(function(b){
+      b.addEventListener("click",function(){
+        var uid=this.dataset.id, uname=this.dataset.n;
+        var np=prompt("Nova senha para "+uname+" (min. 4):");
+        if(!np)return; if(np.length<4){alert("Senha muito curta.");return;}
+        var us=loadUsers(); for(var i=0;i<us.length;i++){if(us[i].id===uid){us[i].passHash=hashPass(np);break;}}
+        saveUsers(us); alert("Senha atualizada!");
+      });
+    });
+    tbody.querySelectorAll(".du").forEach(function(b){
+      b.addEventListener("click",function(){
+        var uid=this.dataset.id;
+        if(!confirm("Excluir usuario e todos os dados?"))return;
+        var us=loadUsers(), nu=[];
+        for(var i=0;i<us.length;i++){if(us[i].id!==uid)nu.push(us[i]);}
+        saveUsers(nu); lsDel("fc_series_"+uid); lsDel("fc_freq_"+uid); renderUsers();
+      });
+    });
+  }
+
+  // ── VISÃO GERAL (ADMIN) ──
+  function renderVisaoGeral(){
+    var users=loadUsers(), profs=0, ts=0, ta=0, tr2=0, rows="", srows="";
+    for(var i=0;i<users.length;i++){
+      var u=users[i]; if(u.role!=="admin")profs++;
+      var ud=loadUserData(u.id), us2=ud.series.length, ua=0;
+      for(var j=0;j<ud.series.length;j++)ua+=ud.series[j].alunos.length;
+      ts+=us2;ta+=ua;tr2+=ud.freq.length;
+      var last="-";
+      if(ud.freq.length){var sf=ud.freq.slice().sort(function(a,b){return b.data.localeCompare(a.data);});last=fmtBR(sf[0].data);}
+      var rl=u.role==="admin"?"<span class='badge b-purple'>Admin</span>":"<span class='badge b-blue'>Prof</span>";
+      rows+="<tr><td><strong>"+u.name+"</strong> "+rl+"</td><td>"+us2+"</td><td>"+ua+"</td><td>"+ud.freq.length+"</td><td>"+last+"</td></tr>";
+      for(var k=0;k<ud.series.length;k++){
+        var s=ud.series[k], sr=0;
+        for(var l=0;l<ud.freq.length;l++){if(ud.freq[l].serieId==s.id)sr++;}
+        srows+="<tr><td>"+s.nome+"</td><td>"+u.name+"</td><td>"+s.alunos.length+"</td><td>"+sr+"</td></tr>";
+      }
+    }
+    document.getElementById("vgProfs").textContent=profs;
+    document.getElementById("vgSeries").textContent=ts;
+    document.getElementById("vgAlunos").textContent=ta;
+    document.getElementById("vgRegs").textContent=tr2;
+    document.getElementById("tbodyVG").innerHTML=rows||"<tr><td colspan='5' style='color:var(--muted)'>Nenhum usuario.</td></tr>";
+    document.getElementById("tbodyVGSeries").innerHTML=srows||"<tr><td colspan='4' style='color:var(--muted)'>Nenhuma serie.</td></tr>";
+  }
+
+  // ── PWA ──
+  var dp=null;
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;document.getElementById("installBanner").style.display="flex";});
+  document.getElementById("btnInstall").addEventListener("click",function(){if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;document.getElementById("installBanner").style.display="none";});}});
+  document.getElementById("btnDismiss").addEventListener("click",function(){document.getElementById("installBanner").style.display="none";});
+  if("serviceWorker"in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
+
+})();
+</script>
+</body>
+</html>
